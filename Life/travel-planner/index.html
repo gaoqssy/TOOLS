@@ -12,12 +12,12 @@
       <div>
         <p class="eyebrow">Life / Travel Planner</p>
         <h1>旅行规划工具</h1>
-        <p class="subtitle">把多人旅行的预算、行程、地图点位和清单放进一个 Trip 空间。</p>
+        <p class="subtitle">一起安排行程、标记地点、分摊预算，出发前核对清单。</p>
       </div>
       <div class="header-actions">
-        <button class="button secondary" id="copySiteLinkButton" type="button">复制网站链接</button>
-        <button class="button secondary" id="exportJsonButton" type="button">导出协作包</button>
-        <button class="button secondary" id="importJsonButton" type="button">导入协作包</button>
+        <button class="button secondary" id="copySiteLinkButton" type="button" hidden>复制网站链接</button>
+        <button class="button secondary" id="exportJsonButton" type="button">导出全部旅行</button>
+        <button class="button secondary" id="importJsonButton" type="button">导入旅行文件</button>
         <input class="visually-hidden" id="importJsonInput" type="file" accept="application/json,.json">
       </div>
     </header>
@@ -32,7 +32,7 @@
           <button class="icon-button" id="newTripButton" type="button" aria-label="新建旅行" title="新建旅行">+</button>
         </div>
         <div class="trip-list" id="tripList"></div>
-        <p class="empty-state" id="tripEmptyState">还没有旅行。先新建一个 Trip。</p>
+        <p class="empty-state" id="tripEmptyState">点击上方的 + 新建旅行。</p>
       </aside>
 
       <section class="workspace">

@@ -1,14 +1,7 @@
-## Summary
+## 改动
 
-- 
+## 验证
 
-## Category
-
-Health / Life / Knowledge / Finance / Inbox / Archive
-
-## Checks
-
-- [ ] I tested the tool or change locally.
-- [ ] I updated usage notes if behavior changed.
-- [ ] I did not commit private data, credentials, or local-only files.
-
+- [ ] 用虚构数据测试了受影响的操作
+- [ ] 使用方式有变化时已更新说明
+- [ ] 提交中没有旅行数据或本机配置
