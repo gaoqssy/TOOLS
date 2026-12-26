@@ -18,7 +18,7 @@ DATA_FILE = DATA_DIR / "trips.json"
 SCHEMA_VERSION = 1
 SOURCE = "TOOLS/Life/travel-planner"
 STORAGE_KEY = "tools.life.travel_planner.v1"
-SEARCH_USER_AGENT = "TOOLS-travel-planner/1.0 (sg22@mails.tsinghua.edu.cn)"
+SEARCH_USER_AGENT = "TOOLS-travel-planner/1.0 (+https://github.com/gaoqssy/TOOLS)"
 SEARCH_ALIAS_PAIRS = [
     ("东京", "東京"),
     ("京都", "京都"),
@@ -191,20 +191,16 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(APP_DIR), **kwargs)
 
-    def end_headers(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, PUT, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        super().end_headers()
-
-    def do_OPTIONS(self):
-        self.send_response(204)
-        self.end_headers()
+    def send_head(self):
+        if urlparse(self.path).path not in {"/", "/index.html", "/styles.css", "/app.js"}:
+            self.send_error(404, "Not found")
+            return None
+        return super().send_head()
 
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/api/health":
-            self.respond_json({"ok": True, "source": SOURCE, "dataFile": str(DATA_FILE)})
+            self.respond_json({"ok": True, "source": SOURCE})
             return
         if path == "/api/records":
             self.respond_json(read_payload())
@@ -227,7 +223,10 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", "0"))
             body = self.rfile.read(length).decode("utf-8")
-            payload = json.loads(body) if body else {}
+            payload = json.loads(body)
+            trips = payload.get("trips") if isinstance(payload, dict) else payload
+            if not isinstance(trips, list) or any(not isinstance(item, dict) for item in trips):
+                raise ValueError("Expected a list of trips.")
             self.respond_json(write_payload(payload))
         except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
             self.respond_json({"error": str(error)}, status=400)

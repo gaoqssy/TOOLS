@@ -12,4 +12,8 @@ python3 Life/travel-planner/server.py
 
 打开 [127.0.0.1:8788](http://127.0.0.1:8788/)，点击「+」新建旅行。也可以直接用浏览器打开 [index.html](Life/travel-planner/index.html)，这时记录保存在当前浏览器里。
 
-[旅行规划使用说明](Life/travel-planner/README.md)
+## 和同行人共享
+
+「导出全部旅行」会把所有旅行写入同一个 JSON 文件。分享前检查同行人、行程和备注。导入时会询问是否覆盖已有旅行，建议先导出备份。
+
+[使用说明](Life/travel-planner/README.md) · [前端测试](tests/travel.cjs) · [本地服务测试](tests/travel_service.py)

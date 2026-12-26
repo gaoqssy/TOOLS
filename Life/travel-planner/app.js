@@ -44,7 +44,6 @@ const currencySymbols = {
 };
 
 const DEFAULT_MAP_CENTER = [39.9042, 116.4074];
-const PAGES_URL = "https://gaoqssy.github.io/TOOLS/Life/travel-planner/";
 const SEARCH_ALIAS_PAIRS = [
   ["东京", "東京"],
   ["京都", "京都"],
@@ -95,7 +94,8 @@ function cacheElements() {
 function bindEvents() {
   els.newTripButton.addEventListener("click", () => {
     state.selectedTripId = "";
-    resetTripForm();
+    state.activeTab = "overview";
+    resetAllItemForms();
     render();
     els.tripNameInput.focus();
   });
@@ -135,7 +135,12 @@ function bindEvents() {
   els.checklistList.addEventListener("click", handleChecklistAction);
   els.checklistList.addEventListener("change", handleChecklistToggle);
 
-  els.copySiteLinkButton.addEventListener("click", copySiteLink);
+  const hosted = ["http:", "https:"].includes(location.protocol) &&
+    !["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+  if (hosted) {
+    els.copySiteLinkButton.hidden = false;
+    els.copySiteLinkButton.addEventListener("click", copySiteLink);
+  }
   els.exportJsonButton.addEventListener("click", exportJson);
   els.importJsonButton.addEventListener("click", () => els.importJsonInput.click());
   els.importJsonInput.addEventListener("change", importJson);
@@ -308,7 +313,6 @@ function updateSelectedTrip(updater) {
 }
 
 function render() {
-  ensureSelection();
   renderTripList();
   renderTripForm();
   renderMemberSuggestions();
@@ -333,7 +337,7 @@ function renderTripList() {
     return `<button class="trip-card${active}" data-trip-id="${escapeHtml(trip.id)}" type="button">
       <strong>${escapeHtml(trip.name)}</strong>
       <span>${escapeHtml(trip.destination || "未设置目的地")}</span>
-      <span>${formatDateRange(trip.startDate, trip.endDate)} · ${statusLabels[trip.status] || trip.status}</span>
+      <span>${escapeHtml(formatDateRange(trip.startDate, trip.endDate))} · ${escapeHtml(statusLabels[trip.status] || trip.status)}</span>
     </button>`;
   }).join("");
   els.tripEmptyState.hidden = trips.length > 0;
@@ -417,6 +421,7 @@ async function deleteSelectedTrip() {
   if (!confirm(`删除旅行「${trip.name}」？这个操作会删除预算、行程、地点和清单。`)) return;
   state.payload.trips = state.payload.trips.filter((item) => item.id !== trip.id);
   state.selectedTripId = "";
+  ensureSelection();
   resetAllItemForms();
   await persist();
   render();
@@ -1104,8 +1109,7 @@ function exportJson() {
 }
 
 async function copySiteLink() {
-  const isHosted = location.protocol.startsWith("http") && !["127.0.0.1", "localhost"].includes(location.hostname);
-  const url = isHosted ? location.href.split("#")[0] : PAGES_URL;
+  const url = location.origin + location.pathname;
   try {
     await navigator.clipboard.writeText(url);
     els.copySiteLinkButton.textContent = "已复制链接";
@@ -1117,20 +1121,70 @@ async function copySiteLink() {
   }
 }
 
+function readTravelPackage(input) {
+  const list = Array.isArray(input) ? input : input?.trips;
+  if (!Array.isArray(list) || (input?.source && input.source !== SOURCE) ||
+      (input?.storageKey && input.storageKey !== STORAGE_KEY)) {
+    throw new Error("请选择旅行规划工具导出的 JSON 文件。");
+  }
+  if (input.schemaVersion != null && Number(input.schemaVersion) !== SCHEMA_VERSION) {
+    throw new Error("当前工具不支持这个协作包版本。");
+  }
+  if (!list.length) throw new Error("协作包里没有旅行，已保留现有数据。");
+  const ids = new Set();
+  for (const trip of list) {
+    if (!trip || typeof trip.name !== "string" || !trip.name.trim() ||
+        (trip.type && trip.type !== "trip") ||
+        (!trip.type && !["destination", "itinerary", "members", "budgets", "places", "checklist"]
+          .some(key => Object.hasOwn(trip, key)))) {
+      throw new Error("文件包含无法识别的旅行记录。");
+    }
+    if (trip.updatedAt != null && typeof trip.updatedAt !== "string") {
+      throw new Error("旅行更新时间格式有误。");
+    }
+    if (trip.id && (typeof trip.id !== "string" || ids.has(trip.id))) {
+      throw new Error("文件包含无效或重复的旅行编号。");
+    }
+    if (trip.id) ids.add(trip.id);
+    for (const key of ["members", "budgets", "itinerary", "places", "checklist"]) {
+      if (trip[key] == null) continue;
+      if (!Array.isArray(trip[key])) throw new Error("旅行中的列表格式有误。");
+      for (const item of trip[key]) {
+        if (key === "members" && typeof item === "string") continue;
+        if (!item || typeof item !== "object" || Array.isArray(item) ||
+            (item.name != null && typeof item.name !== "string") ||
+            (item.dueDate != null && typeof item.dueDate !== "string")) {
+          throw new Error("旅行中含有无效的列表项。");
+        }
+      }
+    }
+  }
+  return normalizePayload(input);
+}
+
 async function importJson(event) {
-  const file = event.target.files[0];
+  const input = event.target;
+  const file = input.files[0];
   if (!file) return;
   try {
-    const payload = normalizePayload(JSON.parse(await file.text()));
+    const payload = readTravelPackage(JSON.parse(await file.text()));
+    const count = state.payload.trips.length;
+    if (count && !confirm(`导入的 ${payload.trips.length} 次旅行会替换现有的全部 ${count} 次旅行。建议先导出备份。确定继续吗？`)) return;
+    const previous = state.payload;
     state.payload = payload;
-    state.selectedTripId = payload.trips[0]?.id || "";
-    await persist();
+    try {
+      await persist();
+    } catch (error) {
+      state.payload = previous;
+      throw new Error("保存失败，请检查存储空间。");
+    }
+    state.selectedTripId = state.payload.trips[0]?.id || "";
     resetAllItemForms();
     render();
   } catch (error) {
-    alert("导入失败：JSON 格式不正确。");
+    alert(error instanceof SyntaxError ? "文件不是有效的 JSON。" : error.message);
   } finally {
-    event.target.value = "";
+    input.value = "";
   }
 }
 
@@ -1196,7 +1250,7 @@ function groupBy(items, getKey) {
     groups[key] = groups[key] || [];
     groups[key].push(item);
     return groups;
-  }, {});
+  }, Object.create(null));
 }
 
 function placeName(trip, placeId) {
@@ -1205,7 +1259,9 @@ function placeName(trip, placeId) {
 }
 
 function hasCoordinates(place) {
-  return Number.isFinite(Number(place.latitude)) && Number.isFinite(Number(place.longitude));
+  return [place.latitude, place.longitude].every(value =>
+    value != null && String(value).trim() !== "" && Number.isFinite(Number(value))
+  ) && Math.abs(Number(place.latitude)) <= 90 && Math.abs(Number(place.longitude)) <= 180;
 }
 
 function coordinateText(place) {
