@@ -1,27 +1,27 @@
-.DS_Store
-.env
-.env.*
-!.env.example
+# Only the public tool, its documentation and tests belong in this checkout.
+/*
+!/.github/
+!/.gitignore
+!/README.md
+!/Life/
+/Life/*
+!/Life/travel-planner/
+!/tests/
 
-# Dependencies
-node_modules/
-.venv/
-venv/
-__pycache__/
-
-# Build outputs
-dist/
-build/
-out/
-.next/
-.vite/
-
-# Logs and local state
-*.log
-*.sqlite
-*.db
-.agent-state/
-Finance/subscription-manager/data/*.json
-!Finance/subscription-manager/data/.gitkeep
-Life/travel-planner/data/*.json
-!Life/travel-planner/data/.gitkeep
+# Generated files and private trip data
+**/data/
+**/.env
+**/.env.*
+**/.DS_Store
+**/.agent-state/
+**/__pycache__/
+**/*.py[cod]
+**/*.log
+**/*.sqlite*
+**/*.db
+**/node_modules/
+**/venv/
+**/.venv/
+**/build/
+**/dist/
+**/travel-planner-*.json
